@@ -1,5 +1,11 @@
 {
 	email {$ACME_EMAIL}
+
+	# Без HTTP/3 (QUIC): он идёт по UDP, а многие VPN UDP не пропускают —
+	# браузер у игрока с VPN не мог открыть сайт, хотя TCP работал.
+	servers {
+		protocols h1 h2
+	}
 }
 
 {$DOMAIN} {
