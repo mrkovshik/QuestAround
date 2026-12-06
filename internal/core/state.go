@@ -196,6 +196,7 @@ type LevelState struct {
 
 	LocationRevealed bool // слита локация
 	Skipped          bool // уровень слит
+	WrongTotal       int  // всего неверных ответов на уровне (для ведущего)
 
 	// Своя защита уровня от перебора (rate_limit у уровня).
 	Wrong        []time.Time // неверные коды в текущем окне; сбрасываются при срабатывании
@@ -392,6 +393,9 @@ func (g *Game) Apply(e Event) {
 			}
 			// бонус засчитывается отдельным событием bonus_completed
 		case ResultWrong:
+			if ls := t.Levels[p.LevelID]; ls != nil && p.BonusID == "" {
+				ls.WrongTotal++
+			}
 			if p.Kind == KindCode && e.PlayerID != hostPlayerID {
 				t.wrongAttempts = append(t.wrongAttempts, e.At)
 				g.countLevelWrong(t, p.LevelID, e.At)

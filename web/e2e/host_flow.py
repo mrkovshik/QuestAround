@@ -189,6 +189,16 @@ with sync_playwright() as p:
     note(host, "Сценарий заменён")
     expect(pl.locator(".task", has_text="бронзовую табличку")).to_be_visible(timeout=8000)
 
+    # --- сетка прохождения: команды × уровни, текущий уровень подсвечен ---
+    host.click(".tabs >> text=Прохождение")
+    expect(host.locator("th.lv").first).to_contain_text("Сбор у главного входа")
+    expect(host.locator("tr:has-text('Корпоратив') td.c.cur")).to_have_count(1)
+    expect(host.locator("tr:has-text('Ёжики') td.c.cur")).to_contain_text("▶")
+    host.screenshot(path=f"{SHOTS}/h05a-grid.png", full_page=True)
+    host.click("td.team:has-text('Корпоратив')")
+    expect(host.locator(".drawer h2")).to_have_text("Корпоратив")
+    host.keyboard.press("Escape")
+
     # --- карточка команды «Корпоратив»: код за команду, штраф ---
     host.click(".tabs >> text=Команды")
     host.click("tbody tr:has-text('Корпоратив')")

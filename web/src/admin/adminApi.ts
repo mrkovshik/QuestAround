@@ -55,6 +55,17 @@ export interface LevelProgress {
   hints_total: number
   skipped?: boolean
   location?: boolean
+  wrong?: number
+  pending?: number
+  bonuses_done?: number
+  bonuses_total?: number
+  next_hint_at?: string
+}
+
+export interface LevelMeta {
+  id: string
+  title: string
+  pin?: string
 }
 
 export interface DashTeam {
@@ -89,6 +100,7 @@ export interface Dashboard {
   seq: number
   run_status: 'pending' | 'running' | 'finished'
   levels_total: number
+  levels: LevelMeta[]
   registration: { open: boolean; max_teams: number }
   /** Витрина: город и видимость в «Доступных играх» VK-бота. */
   listing: { city: string; listed: boolean }

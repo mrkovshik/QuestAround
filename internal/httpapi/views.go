@@ -442,6 +442,18 @@ type currentLevelDTO struct {
 	HintsTotal  int        `json:"hints_total"`
 	Skipped     bool       `json:"skipped,omitempty"`  // уровень слит
 	LocationOut bool       `json:"location,omitempty"` // слита локация
+	Wrong       int        `json:"wrong,omitempty"`    // неверных ответов
+	Pending     int        `json:"pending,omitempty"`  // ответов на проверке
+	BonusesDone int        `json:"bonuses_done,omitempty"`
+	BonusesAll  int        `json:"bonuses_total,omitempty"`
+	NextHintAt  *time.Time `json:"next_hint_at,omitempty"` // ближайшая подсказка по таймеру
+}
+
+// levelMetaDTO — уровень сценария для сетки прохождения (в порядке сценария).
+type levelMetaDTO struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Pin   string `json:"pin,omitempty"`
 }
 
 type dashTeamDTO struct {
@@ -495,10 +507,11 @@ type dashboardDTO struct {
 		Message   string        `json:"message,omitempty"`
 		Standings []standingDTO `json:"standings"`
 	} `json:"results,omitempty"`
-	Teams     []dashTeamDTO `json:"teams"`
-	Withdrawn []teamDTO     `json:"withdrawn,omitempty"`
-	Standings []standingDTO `json:"standings"`
-	Messages  []messageDTO  `json:"messages"`
+	Levels    []levelMetaDTO `json:"levels"` // уровни сценария по порядку
+	Teams     []dashTeamDTO  `json:"teams"`
+	Withdrawn []teamDTO      `json:"withdrawn,omitempty"`
+	Standings []standingDTO  `json:"standings"`
+	Messages  []messageDTO   `json:"messages"`
 }
 
 func dashboardView(g *core.Game, now time.Time) dashboardDTO {
@@ -512,6 +525,9 @@ func dashboardView(g *core.Game, now time.Time) dashboardDTO {
 		HostContact:       g.HostContact,
 		SOS:               []sosDTO{},
 		Teams:             []dashTeamDTO{},
+	}
+	for _, sl := range g.Scenario.Levels {
+		d.Levels = append(d.Levels, levelMetaDTO{ID: sl.ID, Title: cmp.Or(sl.Title, sl.ID), Pin: string(sl.Pin)})
 	}
 	for i := len(g.SOS) - 1; i >= 0; i-- {
 		d.SOS = append(d.SOS, sosView(g, g.SOS[i]))
@@ -567,6 +583,22 @@ func dashboardView(g *core.Game, now time.Time) dashboardDTO {
 				Skipped: ls.Skipped, LocationOut: ls.LocationRevealed,
 				Solved: ls.SolvedCount(), Required: sl.Require.Needed(len(sl.Answers)),
 				HintsOpened: opened, HintsTotal: len(sl.Hints),
+				Wrong: ls.WrongTotal, Pending: len(ls.Pending), BonusesAll: len(sl.Bonuses),
+			}
+			for _, b := range sl.Bonuses {
+				if t.Bonuses[b.ID] {
+					lv.BonusesDone++
+				}
+			}
+			if ls.IsOpen() {
+				for i, h := range sl.Hints {
+					if h.IsAuto() && i < len(ls.Hints) && !ls.Hints[i] {
+						at := ls.OpenedAt.Add(h.After.D())
+						if lv.NextHintAt == nil || at.Before(*lv.NextHintAt) {
+							lv.NextHintAt = &at
+						}
+					}
+				}
 			}
 			dt.Levels = append(dt.Levels, lv)
 			if ls.IsOpen() {

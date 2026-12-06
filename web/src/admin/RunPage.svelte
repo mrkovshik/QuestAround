@@ -6,6 +6,7 @@
   import { RunLive } from './runLive.svelte'
   import { RUN_STATUS } from './time'
   import Dashboard from './Dashboard.svelte'
+  import Progress from './Progress.svelte'
   import Registration from './Registration.svelte'
   import Moderation from './Moderation.svelte'
   import Standings from './Standings.svelte'
@@ -24,7 +25,7 @@
   const live = new RunLive(api, runId)
   $effect(() => live.start())
 
-  let tab = $state<'dash' | 'reg' | 'mod' | 'comms' | 'photos' | 'table' | 'log'>('dash')
+  let tab = $state<'dash' | 'grid' | 'reg' | 'mod' | 'comms' | 'photos' | 'table' | 'log'>('dash')
   let chatTeam = $state<string | null>(null)
   let teamId = $state<string | null>(null)
   let showQR = $state(false)
@@ -168,6 +169,7 @@
 
     <nav class="tabs">
       <button class:active={tab === 'dash'} onclick={() => (tab = 'dash')}>Команды</button>
+      <button class:active={tab === 'grid'} onclick={() => (tab = 'grid')}>Прохождение</button>
       <button class:active={tab === 'reg'} onclick={() => (tab = 'reg')}>Регистрация</button>
       <button class:active={tab === 'mod'} onclick={() => (tab = 'mod')}>
         Модерация{#if live.queue.length}<span class="counter">{live.queue.length}</span>{/if}
@@ -184,6 +186,8 @@
 
     {#if tab === 'dash'}
       <Dashboard {live} onOpen={(id) => (teamId = id)} />
+    {:else if tab === 'grid'}
+      <Progress {live} onOpen={(id) => (teamId = id)} />
     {:else if tab === 'reg'}
       <Registration {live} {runId} code={run.public_code} onOpen={(id) => (teamId = id)} />
     {:else if tab === 'mod'}

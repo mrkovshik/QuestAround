@@ -67,3 +67,27 @@ func TestSlivAPI(t *testing.T) {
 		t.Fatalf("дашборд: %+v", lv)
 	}
 }
+
+func TestDashboardGridFields(t *testing.T) {
+	ts := newTestServer(t)
+	var sv scenarioVersionDTO
+	ts.must(201, "POST", "/admin/v1/scenarios", adminToken, slivYAML).json(t, &sv)
+	var run runDTO
+	ts.must(201, "POST", "/admin/v1/runs", adminToken, map[string]string{"scenario_version_id": sv.ID}).json(t, &run)
+	var a credentialsDTO
+	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", "", map[string]string{"team_name": "Альфа", "captain_name": "Аня"}).json(t, &a)
+	ts.must(200, "POST", "/admin/v1/runs/"+run.ID+"/start", adminToken, nil)
+	ts.must(204, "POST", "/api/v1/levels/l1/skip", a.Token, nil)
+	for i, v := range []string{"0", "9"} {
+		ts.must(200, "POST", "/api/v1/answers", a.Token, map[string]any{"client_event_id": "w" + string(rune('a'+i)), "level_id": "l2", "kind": "code", "value": v})
+	}
+	var dash dashboardDTO
+	ts.must(200, "GET", "/admin/v1/runs/"+run.ID+"/dashboard", adminToken, nil).json(t, &dash)
+	if len(dash.Levels) != 2 || dash.Levels[0].ID != "l1" || dash.Levels[1].Title != "Финиш" {
+		t.Fatalf("уровни сценария: %+v", dash.Levels)
+	}
+	lv := dash.Teams[0].Levels
+	if len(lv) != 2 || !lv[0].Skipped || lv[1].Wrong != 2 || lv[1].CompletedAt != nil {
+		t.Fatalf("прогресс: %+v", lv)
+	}
+}
