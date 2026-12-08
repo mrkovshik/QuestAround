@@ -224,14 +224,17 @@ func (s *Server) setRegistration(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) setListing(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		City   string `json:"city"`
-		Listed bool   `json:"listed"`
+		City     string     `json:"city"`
+		Listed   bool       `json:"listed"`
+		StartsAt *time.Time `json:"starts_at"`
+		Note     string     `json:"note"`
 	}
 	if err := readJSON(w, r, &req); err != nil {
 		s.writeError(w, r, err)
 		return
 	}
-	s.command(w, r, core.SetListing{City: req.City, Listed: req.Listed})
+	s.games.reset()
+	s.command(w, r, core.SetListing{City: req.City, Listed: req.Listed, StartsAt: req.StartsAt, Note: req.Note})
 }
 
 func (s *Server) hostCreateTeam(w http.ResponseWriter, r *http.Request) {

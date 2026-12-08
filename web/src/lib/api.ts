@@ -198,9 +198,27 @@ export interface PlayerState {
 export interface GameInfo {
   title: string
   description?: string
+  city?: string
+  starts_at?: string
+  note?: string
   status: 'pending' | 'running' | 'finished'
   participants: { mode: 'team' | 'solo'; min_size: number; max_size: number }
   registration: { open: boolean; max_teams: number; teams: number }
+}
+
+/** Игра в общем списке на главной. */
+export interface PublicGame {
+  code: string
+  title: string
+  city?: string
+  starts_at?: string
+  note?: string
+  description?: string
+  status: 'pending' | 'running'
+  solo?: boolean
+  registration_open: boolean
+  teams: number
+  max_teams?: number
 }
 
 export interface Credentials {
@@ -298,6 +316,7 @@ async function request<T>(
 }
 
 export const api = {
+  games: () => request<PublicGame[]>('GET', '/api/v1/games'),
   gameInfo: (code: string) => request<GameInfo>('GET', `/api/v1/games/${encodeURIComponent(code)}`),
   createTeam: (code: string, team_name: string, captain_name: string, contact: string) =>
     request<Credentials>('POST', `/api/v1/games/${encodeURIComponent(code)}/teams`, { body: { team_name, captain_name, contact } }),

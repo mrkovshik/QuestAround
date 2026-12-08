@@ -40,3 +40,17 @@ export function plural(n: number, one: string, few: string, many: string): strin
 export function points(n: number): string {
   return `${n} ${plural(Math.abs(n), 'балл', 'балла', 'баллов')}`
 }
+
+/** «сб, 1 мая, 10:00» — дата старта игры в часовом поясе устройства. */
+export function startsAt(iso: string): string {
+  const d = new Date(iso)
+  const sameYear = d.getFullYear() === new Date().getFullYear()
+  return d.toLocaleString('ru-RU', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    year: sameYear ? undefined : 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}

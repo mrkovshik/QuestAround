@@ -36,9 +36,12 @@ func runTitle(run store.Run, g *core.Game) string {
 // --- публичное ---
 
 type gameInfoDTO struct {
-	Title        string `json:"title"`
-	Description  string `json:"description,omitempty"`
-	Status       string `json:"status"`
+	Title        string     `json:"title"`
+	Description  string     `json:"description,omitempty"`
+	City         string     `json:"city,omitempty"`
+	StartsAt     *time.Time `json:"starts_at,omitempty"`
+	Note         string     `json:"note,omitempty"`
+	Status       string     `json:"status"`
 	Participants struct {
 		Mode    string `json:"mode"`
 		MinSize int    `json:"min_size"`
@@ -65,6 +68,7 @@ func (s *Server) gameInfo(w http.ResponseWriter, r *http.Request) {
 	err = rn.Read(r.Context(), func(g *core.Game) {
 		d.Title = runTitle(run, g)
 		d.Description = g.Scenario.Description
+		d.City, d.StartsAt, d.Note = g.Listing.City, g.Listing.StartsAt, g.Listing.Note
 		d.Status = string(g.Status)
 		pt := g.Scenario.Participants
 		d.Participants.Mode = string(pt.Mode)

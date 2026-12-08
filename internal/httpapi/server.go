@@ -41,6 +41,7 @@ type Server struct {
 	cfg   Config
 	log   *slog.Logger
 	clock runner.Clock
+	games gamesCache
 }
 
 func New(cfg Config) *Server {
@@ -63,6 +64,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
 	// Публичные: инфо об игре, регистрация.
+	mux.HandleFunc("GET /api/v1/games", s.listGames)
 	mux.HandleFunc("GET /api/v1/games/{code}", s.gameInfo)
 	mux.HandleFunc("POST /api/v1/games/{code}/teams", s.createTeam)
 	mux.HandleFunc("POST /api/v1/games/{code}/join", s.joinTeam)

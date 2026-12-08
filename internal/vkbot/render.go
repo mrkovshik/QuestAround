@@ -69,6 +69,15 @@ func inline(rows ...[]Button) *Keyboard {
 
 func (b *Bot) clock(t time.Time) string { return t.In(b.cfg.Location).Format("15:04") }
 
+var ruMonths = [...]string{"января", "февраля", "марта", "апреля", "мая", "июня",
+	"июля", "августа", "сентября", "октября", "ноября", "декабря"}
+
+// date — «1 мая, 10:00» в часовом поясе бота.
+func (b *Bot) date(t time.Time) string {
+	t = t.In(b.cfg.Location)
+	return fmt.Sprintf("%d %s, %s", t.Day(), ruMonths[t.Month()-1], t.Format("15:04"))
+}
+
 // dur — «1 ч 05 мин», «12 мин», «40 сек».
 func dur(d time.Duration) string {
 	if d < time.Minute {

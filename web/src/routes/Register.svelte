@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, ApiError, type GameInfo } from '../lib/api'
   import { setToken } from '../lib/session'
+  import { startsAt } from '../lib/format'
   import { router } from '../lib/router.svelte'
 
   let { code, invite, onAuthed }: { code: string; invite?: string; onAuthed: () => void } = $props()
@@ -74,6 +75,12 @@
     <header class="head">
       <h1>{info.title}</h1>
       {#if info.description}<p class="muted task">{info.description}</p>{/if}
+      {#if info.starts_at || info.note}
+        <div class="notice small announce">
+          {#if info.starts_at}<strong>🗓 {startsAt(info.starts_at)}{info.city ? ` · ${info.city}` : ''}</strong>{/if}
+          {#if info.note}<div class="task">{info.note}</div>{/if}
+        </div>
+      {/if}
       <div class="row wrap">
         {#if info.status === 'running'}<span class="badge warn">Игра идёт</span>{/if}
         {#if info.status === 'finished'}<span class="badge bad">Игра завершена</span>{/if}
@@ -129,6 +136,13 @@
 </main>
 
 <style>
+  .announce {
+    margin: 0.5rem 0 0.75rem;
+  }
+  .announce .task {
+    font-size: inherit;
+    margin-top: 0.2rem;
+  }
   .head {
     margin: 1.5rem 0 1.25rem;
   }

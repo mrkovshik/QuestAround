@@ -489,8 +489,10 @@ type dashboardDTO struct {
 		MaxTeams int  `json:"max_teams"`
 	} `json:"registration"`
 	Listing struct {
-		City   string `json:"city"`
-		Listed bool   `json:"listed"`
+		City     string     `json:"city"`
+		Listed   bool       `json:"listed"`
+		StartsAt *time.Time `json:"starts_at"`
+		Note     string     `json:"note"`
 	} `json:"listing"`
 	Leaderboard struct {
 		Visibility string `json:"visibility"`
@@ -542,6 +544,7 @@ func dashboardView(g *core.Game, now time.Time) dashboardDTO {
 	d.Registration.Open = !g.Registration.Closed
 	d.Registration.MaxTeams = g.Registration.MaxTeams
 	d.Listing.City, d.Listing.Listed = g.Listing.City, g.Listing.Listed
+	d.Listing.StartsAt, d.Listing.Note = g.Listing.StartsAt, g.Listing.Note
 	d.Leaderboard.Visibility = string(g.Scenario.Leaderboard.Visibility)
 	d.Leaderboard.Override = g.Leaderboard.Override
 	d.Leaderboard.Frozen = g.Leaderboard.Frozen

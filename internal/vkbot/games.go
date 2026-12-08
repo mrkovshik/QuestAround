@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"questaround/internal/core"
@@ -47,6 +48,8 @@ type gameInfo struct {
 	city     string
 	listed   bool
 	desc     string
+	startsAt *time.Time
+	note     string
 	status   core.RunStatus
 	regOpen  bool // можно создать новую команду
 	solo     bool
@@ -68,6 +71,8 @@ func readGame(g *core.Game, run store.Run) gameInfo {
 		city:     g.Listing.City,
 		listed:   g.Listing.Listed,
 		desc:     strings.TrimSpace(g.Scenario.Description),
+		startsAt: g.Listing.StartsAt,
+		note:     g.Listing.Note,
 		status:   g.Status,
 		solo:     g.Scenario.Participants.Mode == scenario.ParticipantsSolo,
 		maxTeams: g.Registration.MaxTeams,
@@ -184,7 +189,11 @@ func (b *Bot) gamesList(ctx context.Context, user int64) {
 	sb.WriteString(":")
 	var rows [][]Button
 	for i, gi := range games {
-		fmt.Fprintf(&sb, "\n\n%d. «%s» — %s", i+1, gi.title, gi.statusLine())
+		fmt.Fprintf(&sb, "\n\n%d. «%s»", i+1, gi.title)
+		if gi.startsAt != nil {
+			sb.WriteString(", " + b.date(*gi.startsAt))
+		}
+		sb.WriteString(" — " + gi.statusLine())
 		if len(rows) < 5 {
 			rows = append(rows, []Button{textButton(short(fmt.Sprintf("%d. %s", i+1, gi.title), 40), "primary", payload{Cmd: cmdGame, Run: gi.run.ID})})
 		}
@@ -240,6 +249,12 @@ func (b *Bot) gameCard(ctx context.Context, user int64, run store.Run) {
 	sb.WriteString("🎲 «" + gi.title + "»")
 	if gi.city != "" {
 		sb.WriteString("\n📍 " + gi.city)
+	}
+	if gi.startsAt != nil {
+		sb.WriteString("\n🗓 " + b.date(*gi.startsAt))
+	}
+	if gi.note != "" {
+		sb.WriteString("\n" + gi.note)
 	}
 	if gi.desc != "" {
 		d := gi.desc

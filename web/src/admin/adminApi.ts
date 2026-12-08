@@ -102,8 +102,8 @@ export interface Dashboard {
   levels_total: number
   levels: LevelMeta[]
   registration: { open: boolean; max_teams: number }
-  /** Витрина: город и видимость в «Доступных играх» VK-бота. */
-  listing: { city: string; listed: boolean }
+  /** Анонс: видимость на главной сайта и в VK-боте, город, старт, текст. */
+  listing: { city: string; listed: boolean; starts_at: string | null; note: string }
   leaderboard: { visibility: string; override: boolean | null; frozen: boolean }
   pending_moderation: number
   scoring_rule: string
@@ -216,8 +216,8 @@ export class AdminApi {
   approveResults = (run: string, message: string) => this.req<Dashboard>('POST', `/runs/${run}/results`, { message })
   setRegistration = (run: string, open: boolean, max_teams: number) =>
     this.req<Dashboard>('PUT', `/runs/${run}/registration`, { open, max_teams })
-  setListing = (run: string, city: string, listed: boolean) =>
-    this.req<Dashboard>('PUT', `/runs/${run}/listing`, { city, listed })
+  setListing = (run: string, l: { city: string; listed: boolean; starts_at: string | null; note: string }) =>
+    this.req<Dashboard>('PUT', `/runs/${run}/listing`, l)
   createTeam = (run: string, name: string, contact: string) =>
     this.req<{ team_id: string; invite_code: string }>('POST', `/runs/${run}/teams`, { name, contact })
   renameTeam = (run: string, team: string, name: string) => this.req<Dashboard>('PATCH', `/runs/${run}/teams/${team}`, { name })

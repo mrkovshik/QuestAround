@@ -24,18 +24,33 @@
 
   let city = $state('')
   let listed = $state(false)
+  let when = $state('') // datetime-local, время устройства ведущего
+  let note = $state('')
   let seenListing = ''
   $effect(() => {
-    const key = `${d.listing.city}/${d.listing.listed}`
+    const l = d.listing
+    const key = JSON.stringify(l)
     if (key !== seenListing) {
       seenListing = key
-      city = d.listing.city
-      listed = d.listing.listed
+      city = l.city
+      listed = l.listed
+      when = l.starts_at ? toLocalInput(l.starts_at) : ''
+      note = l.note ?? ''
     }
   })
 
+  function toLocalInput(iso: string): string {
+    const t = new Date(iso)
+    const p = (n: number) => String(n).padStart(2, '0')
+    return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`
+  }
+
   async function saveListing() {
-    await live.act(() => api.setListing(runId, city.trim(), listed), listed ? 'Игра видна в списке игр' : 'Игра скрыта из списка игр')
+    const starts_at = when ? new Date(when).toISOString() : null
+    await live.act(
+      () => api.setListing(runId, { city: city.trim(), listed, starts_at, note: note.trim() }),
+      listed ? 'Анонс опубликован' : 'Анонс сохранён, игра скрыта из списка',
+    )
   }
 
   let name = $state('')
@@ -73,16 +88,25 @@
       <p class="muted small">Ведущему лимит не мешает: команды, добавленные здесь вручную, проходят всегда.</p>
     {/if}
 
-    <h2>Список игр</h2>
-    <label class="row check"><input type="checkbox" bind:checked={listed} /> Показывать в «Доступных играх» VK-бота</label>
+    <h2>Анонс</h2>
+    <label class="row check"><input type="checkbox" bind:checked={listed} /> Показывать на главной странице сайта (и в VK-боте, если он подключён)</label>
     <div>
       <label for="city">Город</label>
       <input id="city" bind:value={city} maxlength="40" placeholder="Например, Горячий Ключ" />
     </div>
+    <div>
+      <label for="when">Дата и время старта</label>
+      <input id="when" type="datetime-local" bind:value={when} />
+    </div>
+    <div>
+      <label for="note">Текст анонса</label>
+      <textarea id="note" bind:value={note} maxlength="600" rows="4" placeholder="Место сбора, взнос, что взять с собой"></textarea>
+      <div class="muted small">{note.length}/600</div>
+    </div>
     <button onclick={saveListing}>Сохранить</button>
     <p class="muted small">
-      Скрытая игра (например, тестовая) не попадает в общий список, но по ссылке или коду игры доступна как обычно.
-      Если игры есть в нескольких городах, бот сначала спросит город.
+      Скрытая игра (например, тестовая) не попадает в общий список, но по ссылке или коду доступна как обычно.
+      Дата и текст показываются и на странице регистрации. Завершённые игры из списка пропадают сами.
     </p>
   </section>
 
