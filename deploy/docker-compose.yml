@@ -48,8 +48,10 @@ services:
 
   # Сербия: тот же образ, своя база и фото, без VK.
   app-rs:
-    build: .. # тот же образ; вторая сборка берётся из кэша за секунды
+    # Тот же образ, что собирает app; отдельно не собираем,
+    # иначе на слабом сервере идут две сборки параллельно.
     image: questaround-app
+    pull_policy: never
     restart: unless-stopped
     depends_on:
       postgres:
