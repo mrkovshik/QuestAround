@@ -254,6 +254,8 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** Игра на соседнем сайте (Россия ↔ Сербия): его адрес. */
+    public movedTo?: string,
   ) {
     super(message)
   }
@@ -290,7 +292,7 @@ async function request<T>(
     clearTimeout(timer)
   }
   if (!res.ok) {
-    throw new ApiError(res.status, data.error ?? 'http_' + res.status, data.message ?? `Ошибка ${res.status}`)
+    throw new ApiError(res.status, data.error ?? 'http_' + res.status, data.message ?? `Ошибка ${res.status}`, data.moved_to)
   }
   return data as T
 }

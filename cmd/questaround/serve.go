@@ -42,6 +42,8 @@ func cmdServe(args []string) error {
 	mediaDir := fs.String("media", env("QUESTAROUND_MEDIA_DIR", "./data/media"), "каталог для фото")
 	adminToken := fs.String("admin-token", env("QUESTAROUND_ADMIN_TOKEN", ""), "токен ведущего (обязателен)")
 	trashDays := fs.Int("trash-days", envInt("QUESTAROUND_TRASH_DAYS", 30), "сколько дней удалённая игра лежит в корзине")
+	peerURL := fs.String("peer-url", env("QUESTAROUND_PEER_URL", ""), "внутренний адрес соседней установки (Россия ↔ Сербия)")
+	peerPublic := fs.String("peer-public-url", env("QUESTAROUND_PEER_PUBLIC_URL", ""), "публичный адрес соседней установки")
 	debug := fs.Bool("debug", os.Getenv("QUESTAROUND_DEBUG") != "", "подробные логи")
 	vkToken := fs.String("vk-token", env("QUESTAROUND_VK_TOKEN", ""), "токен сообщества VK; пусто — VK-бот выключен")
 	vkGroup := fs.Int64("vk-group", int64(envInt("QUESTAROUND_VK_GROUP_ID", 0)), "ID сообщества VK")
@@ -94,6 +96,8 @@ func cmdServe(args []string) error {
 		Static:     webui.Handler(),
 
 		TrashRetention: time.Duration(*trashDays) * 24 * time.Hour,
+		PeerURL:        *peerURL,
+		PeerPublicURL:  *peerPublic,
 		VKURL:          vkURL,
 	})
 	go api.RunJanitor(runnersCtx)

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -51,6 +53,10 @@ type gameInfoDTO struct {
 
 func (s *Server) gameInfo(w http.ResponseWriter, r *http.Request) {
 	run, rn, err := s.runByCode(r.Context(), r.PathValue("code"))
+	if errors.Is(err, store.ErrNotFound) && r.Header.Get("X-QuestAround-Peer") == "" && s.peerHasGame(r.Context(), r.PathValue("code")) {
+		writeJSON(w, http.StatusNotFound, errorBody{Error: "moved", Message: "игра на другом сайте", MovedTo: s.cfg.PeerPublicURL})
+		return
+	}
 	if err != nil {
 		s.writeError(w, r, err)
 		return
@@ -426,3 +432,29 @@ func (s *Server) transferCaptain(w http.ResponseWriter, r *http.Request, p *play
 func (s *Server) withdrawTeam(w http.ResponseWriter, r *http.Request, p *player) {
 	s.teamCommand(w, r, p, core.WithdrawTeam{Actor: core.Actor{PlayerID: p.PlayerID}, TeamID: p.TeamID})
 }
+
+// peerHasGame — есть ли игра с таким кодом у соседней установки.
+func (s *Server) peerHasGame(ctx context.Context, code string) bool {
+	if s.cfg.PeerURL == "" || s.cfg.PeerPublicURL == "" || !codeRe.MatchString(code) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(s.cfg.PeerURL, "/")+"/api/v1/games/"+url.PathEscape(code), nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("X-QuestAround-Peer", "1") // сосед не спрашивает нас в ответ
+	res, err := peerClient.Do(req)
+	if err != nil {
+		s.log.Warn("соседняя установка не ответила", "err", err)
+		return false
+	}
+	res.Body.Close()
+	return res.StatusCode == http.StatusOK
+}
+
+var (
+	peerClient = &http.Client{Timeout: 2 * time.Second}
+	codeRe     = regexp.MustCompile(`^[A-Za-z0-9]{4,12}$`)
+)

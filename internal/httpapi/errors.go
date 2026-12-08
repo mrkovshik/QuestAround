@@ -83,6 +83,7 @@ type errorBody struct {
 	Error   string          `json:"error"`
 	Message string          `json:"message"`
 	Details []scenarioIssue `json:"details,omitempty"`
+	MovedTo string          `json:"moved_to,omitempty"` // игра у соседней установки
 }
 
 type scenarioIssue struct {

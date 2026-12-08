@@ -27,7 +27,14 @@
     api
       .gameInfo(code)
       .then((i) => (info = i))
-      .catch((e) => (loadError = e instanceof ApiError && e.status === 404 ? 'Игра с таким кодом не найдена' : 'Не удалось загрузить игру — проверьте связь'))
+      .catch((e) => {
+        // Игра на соседнем сайте (старая ссылка .online на российскую игру) — туда же, с тем же путём.
+        if (e instanceof ApiError && e.code === 'moved' && e.movedTo && /^https:\/\//.test(e.movedTo)) {
+          location.replace(e.movedTo.replace(/\/$/, '') + location.pathname + location.search)
+          return
+        }
+        loadError = e instanceof ApiError && e.status === 404 ? 'Игра с таким кодом не найдена' : 'Не удалось загрузить игру — проверьте связь'
+      })
   })
 
   const solo = $derived(info?.participants.mode === 'solo')

@@ -5,6 +5,9 @@ set -eu
 cd "$(dirname "$0")"
 mkdir -p backups
 ts=$(date +%Y%m%d-%H%M)
-docker compose exec -T postgres pg_dump -U questaround questaround | gzip > "backups/questaround-$ts.sql.gz"
+for db in questaround questaround_rs; do
+  docker compose exec -T postgres pg_dump -U questaround "$db" | gzip > "backups/$db-$ts.sql.gz"
+done
 docker compose run --rm --no-deps -T --entrypoint tar app czf - -C /data media > "backups/media-$ts.tar.gz"
+docker compose run --rm --no-deps -T --entrypoint tar app-rs czf - -C /data media > "backups/media_rs-$ts.tar.gz"
 ls -lh backups | tail -5

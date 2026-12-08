@@ -1,4 +1,7 @@
-# Прод: Postgres + приложение + Caddy (HTTPS от Let's Encrypt) + ежедневные бэкапы.
+# Прод: Postgres + две установки приложения (Россия и Сербия) + Caddy (HTTPS от Let's Encrypt)
+# + ежедневные бэкапы. Обе установки — один образ, разные настройки, базы и папки фото:
+#   app    — Россия, ${DOMAIN_RU}, база questaround, VK-бот;
+#   app-rs — Сербия, ${DOMAIN_RS}, база questaround_rs, без VK.
 # Запуск из каталога deploy/:  docker compose up -d --build
 # Настройки — в deploy/.env (образец: .env.example).
 
@@ -20,8 +23,10 @@ services:
       timeout: 3s
       retries: 20
 
+  # Россия.
   app:
     build: ..
+    image: questaround-app
     restart: unless-stopped
     depends_on:
       postgres:
@@ -32,30 +37,53 @@ services:
       # VK-бот (запасной канал при отключениях интернета); пусто — выключен.
       QUESTAROUND_VK_TOKEN: ${QUESTAROUND_VK_TOKEN:-}
       QUESTAROUND_VK_GROUP_ID: ${QUESTAROUND_VK_GROUP_ID:-}
+      # Игры, которых здесь нет, ищем у сербской установки (и наоборот).
+      QUESTAROUND_PEER_URL: http://app-rs:8080
+      QUESTAROUND_PEER_PUBLIC_URL: https://${DOMAIN_RS:?задайте DOMAIN_RS в .env}
       # Часовой пояс — для времени в именах файлов архива фото.
       TZ: ${TZ:-Europe/Moscow}
     volumes:
       - media:/data
     # Наружу не публикуется — только через Caddy.
 
+  # Сербия: тот же образ, своя база и фото, без VK.
+  app-rs:
+    build: .. # тот же образ; вторая сборка берётся из кэша за секунды
+    image: questaround-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      QUESTAROUND_DATABASE_URL: postgres://questaround:${POSTGRES_PASSWORD}@postgres:5432/questaround_rs?sslmode=disable
+      QUESTAROUND_ADMIN_TOKEN: ${ADMIN_TOKEN_RS:?задайте ADMIN_TOKEN_RS в .env}
+      # Старые ссылки .online на российские игры — перекидываем на .ru.
+      QUESTAROUND_PEER_URL: http://app:8080
+      QUESTAROUND_PEER_PUBLIC_URL: https://${DOMAIN_RU:?задайте DOMAIN_RU в .env}
+      TZ: Europe/Belgrade
+    volumes:
+      - media_rs:/data
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on:
       - app
+      - app-rs
     ports:
       - "80:80"
       - "443:443"
     environment:
-      DOMAIN: ${DOMAIN:?задайте DOMAIN в .env}
+      DOMAIN_RU: ${DOMAIN_RU:?задайте DOMAIN_RU в .env}
+      DOMAIN_RS: ${DOMAIN_RS:?задайте DOMAIN_RS в .env}
       ACME_EMAIL: ${ACME_EMAIL:?задайте ACME_EMAIL в .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
 
-  # Раз в сутки: дамп базы в deploy/backups, хранятся 14 последних дней.
-  # Фото лежат в томе media — их копирует backup.sh вручную или по cron.
+  # Раз в сутки: дампы обеих баз в deploy/backups, хранятся 14 последних дней.
+  # Фото лежат в томах media и media_rs — их копирует backup.sh вручную или по cron.
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -71,18 +99,21 @@ services:
     command:
       - |
         while true; do
-          f=/backups/questaround-$$(date +%Y%m%d-%H%M).sql.gz
-          if pg_dump -h postgres -U questaround questaround | gzip > "$$f.tmp"; then
-            mv "$$f.tmp" "$$f" && echo "бэкап: $$f"
-          else
-            rm -f "$$f.tmp"; echo "бэкап НЕ удался" >&2
-          fi
-          find /backups -name 'questaround-*.sql.gz' -mtime +14 -delete
+          for db in questaround questaround_rs; do
+            f=/backups/$$db-$$(date +%Y%m%d-%H%M).sql.gz
+            if pg_dump -h postgres -U questaround $$db | gzip > "$$f.tmp"; then
+              mv "$$f.tmp" "$$f" && echo "бэкап: $$f"
+            else
+              rm -f "$$f.tmp"; echo "бэкап $$db НЕ удался" >&2
+            fi
+          done
+          find /backups -name 'questaround*.sql.gz' -mtime +14 -delete
           sleep 86400
         done
 
 volumes:
   pgdata:
   media:
+  media_rs:
   caddy_data:
   caddy_config:

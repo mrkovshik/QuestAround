@@ -8,7 +8,8 @@
 	}
 }
 
-{$DOMAIN} {
+# Общие настройки сайта; аргумент — куда проксировать.
+(site) {
 	encode zstd gzip
 
 	# Фото до 15 МБ + запас на поля формы.
@@ -16,7 +17,7 @@
 		max_size 20MB
 	}
 
-	reverse_proxy app:8080 {
+	reverse_proxy {args[0]} {
 		# SSE: отдавать события сразу, без буферизации.
 		flush_interval -1
 	}
@@ -32,4 +33,14 @@
 		output stdout
 		format console
 	}
+}
+
+# Россия.
+{$DOMAIN_RU} {
+	import site app:8080
+}
+
+# Сербия.
+{$DOMAIN_RS} {
+	import site app-rs:8080
 }
