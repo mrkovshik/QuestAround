@@ -1,14 +1,27 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type GameInfo, type PublicGame } from '../lib/api'
+  import { api, type PublicGame } from '../lib/api'
   import { router } from '../lib/router.svelte'
-  import { myGames } from '../lib/session'
+  import { myGames, setToken } from '../lib/session'
   import { startsAt } from '../lib/format'
+  import { account } from '../lib/account.svelte'
+  import TopBar from '../components/TopBar.svelte'
 
-  let code = $state('')
+  type Mine = { code: string; title: string; status: string; starts_at?: string; team?: string; token?: string }
+
   let games = $state<PublicGame[] | null>(null)
   let gamesFailed = $state(false)
-  let mine = $state<{ code: string; info: GameInfo }[]>([])
+  let legacy = $state<Mine[]>([])
+  // С учёткой — игры из профиля (с любого устройства); без — с этого браузера.
+  const mine = $derived<Mine[]>(
+    account.token
+      ? (account.me?.games ?? []).filter((g) => g.status !== 'finished' || recent(g.starts_at)).slice(0, 5)
+      : legacy,
+  )
+
+  function recent(iso?: string) {
+    return !!iso && Date.now() - new Date(iso).getTime() < 14 * 24 * 3600 * 1000
+  }
   let city = $state(loadCity())
 
   const cities = $derived([...new Set((games ?? []).map((g) => g.city).filter((c): c is string => !!c))].sort())
@@ -35,13 +48,8 @@
     }
   }
 
-  function go(e: SubmitEvent) {
-    e.preventDefault()
-    const c = code.trim().toUpperCase()
-    if (c) router.go(`/g/${encodeURIComponent(c)}`)
-  }
-
-  function open(c: string) {
+  function open(c: string, token?: string) {
+    if (token) setToken(c, token)
     router.go(`/g/${encodeURIComponent(c)}`)
   }
 
@@ -62,48 +70,43 @@
         games = []
         gamesFailed = true
       })
-    // Последние пять игр с этого устройства; завершённые тоже — там результаты.
+    if (account.token) {
+      void account.refresh()
+      return
+    }
+    // Без учётки — последние игры с этого устройства (игроки, записанные до учёток).
     const codes = myGames().slice(0, 5)
     Promise.all(
       codes.map((c) =>
         api
           .gameInfo(c)
-          .then((info) => ({ code: c, info }))
+          .then((i): Mine => ({ code: c, title: i.title, status: i.status, starts_at: i.starts_at }))
           .catch(() => null),
       ),
-    ).then((list) => (mine = list.filter((m) => m !== null)))
+    ).then((list) => (legacy = list.filter((m) => m !== null)))
   })
 </script>
 
 <main class="page">
+  <TopBar />
   <div class="hero">
-    <img src="/icon.svg" alt="" width="64" height="64" />
-    <h1>QuestAround</h1>
-    <p class="muted">Городские квесты на велосипеде и пешком: командой по улицам, загадки, локации, кто быстрее.</p>
+    <h1>Городские квесты</h1>
+    <p class="muted">На велосипеде и пешком: командой по улицам, загадки, локации, кто быстрее.</p>
   </div>
-
-  <form class="card stack" onsubmit={go}>
-    <div>
-      <label for="code">Есть код игры?</label>
-      <div class="row">
-        <input id="code" class="grow" bind:value={code} autocomplete="off" autocapitalize="characters" placeholder="Например, 6U9VKF" maxlength="12" />
-        <button disabled={!code.trim()}>Войти</button>
-      </div>
-    </div>
-  </form>
 
   {#if mine.length}
     <section>
       <h2>Мои игры</h2>
       <div class="stack">
         {#each mine as m (m.code)}
-          <button class="game card" onclick={() => open(m.code)}>
-            <span class="title">{m.info.title}</span>
+          <button class="game card" onclick={() => open(m.code, m.token)}>
+            <span class="title">{m.title}</span>
             <span class="row wrap">
-              {#if m.info.status === 'running'}<span class="badge warn">Идёт — продолжить</span>
-              {:else if m.info.status === 'finished'}<span class="badge">Завершена — результаты</span>
+              {#if m.status === 'running'}<span class="badge warn">Идёт — продолжить</span>
+              {:else if m.status === 'finished'}<span class="badge">Завершена — результаты</span>
               {:else}<span class="badge ok">Скоро старт</span>{/if}
-              {#if m.info.starts_at && m.info.status === 'pending'}<span class="muted small">{startsAt(m.info.starts_at)}</span>{/if}
+              {#if m.team}<span class="muted small">«{m.team}»</span>{/if}
+              {#if m.starts_at && m.status === 'pending'}<span class="muted small">{startsAt(m.starts_at)}</span>{/if}
             </span>
           </button>
         {/each}
@@ -112,7 +115,7 @@
   {/if}
 
   <section>
-    <h2>Ближайшие игры</h2>
+    <h2>Игры</h2>
     {#if cities.length > 1}
       <div class="row wrap chips">
         <button class="chip" class:on={!city || !cities.includes(city)} onclick={() => pickCity('')}>Все города</button>
@@ -128,7 +131,7 @@
       <p class="muted">Не удалось загрузить список игр — проверьте связь.</p>
     {:else if !shownOther.length}
       <p class="muted">
-        {shown.length ? 'Других открытых игр пока нет.' : 'Сейчас анонсов нет.'} Следите за новостями организаторов — или введите код, если он у вас уже есть.
+        {shown.length ? 'Других открытых игр пока нет.' : 'Сейчас анонсов нет.'} Следите за новостями организаторов.
       </p>
     {:else}
       <div class="stack">
@@ -151,7 +154,7 @@
   <section>
     <h2>Как это устроено</h2>
     <ol class="how card">
-      <li><strong>Соберите команду.</strong> Капитан регистрирует её по ссылке на игру и рассылает друзьям приглашение.</li>
+      <li><strong>Войдите по почте и запишите команду.</strong> Выберите игру выше. Команда сохранится в профиле: друзья вступают в неё по ссылке, а на следующие игры её можно записать одной кнопкой.</li>
       <li><strong>Старт.</strong> В назначенное время открывается первое задание — загадка, место на карте или фото-задание.</li>
       <li><strong>Ищите и отвечайте.</strong> Добирайтесь до точек на велосипеде или пешком, вводите коды и ответы прямо в браузере. Застряли — берите подсказку.</li>
       <li><strong>Финиш.</strong> Побеждает команда с лучшим результатом с учётом штрафов и бонусов. Таблица результатов — после игры.</li>
@@ -162,16 +165,10 @@
 
 <style>
   .hero {
-    text-align: center;
-    margin: 2rem 0 1.25rem;
+    margin: 1.25rem 0 0.5rem;
   }
-  .hero img {
-    border-radius: 16px;
-    margin-bottom: 0.5rem;
-  }
-  .hero p {
-    max-width: 30rem;
-    margin-inline: auto;
+  .hero h1 {
+    margin: 0 0 0.25rem;
   }
   section {
     margin-top: 1.75rem;
@@ -179,11 +176,6 @@
   h2 {
     font-size: 1.1rem;
     margin: 0 0 0.6rem;
-  }
-  input {
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-weight: 600;
   }
   .game {
     display: flex;

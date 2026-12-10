@@ -20,6 +20,7 @@ type Memory struct {
 	runs      map[string]Run
 	vk        map[int64]VKBinding
 	vkCursors map[string]int64
+	acc       memAccounts
 }
 
 func NewMemory() *Memory {
@@ -29,6 +30,7 @@ func NewMemory() *Memory {
 		runs:      map[string]Run{},
 		vk:        map[int64]VKBinding{},
 		vkCursors: map[string]int64{},
+		acc:       newMemAccounts(),
 	}
 }
 
@@ -189,6 +191,7 @@ func (m *Memory) PurgeRun(_ context.Context, runID string) error {
 	delete(m.runs, runID)
 	delete(m.events, runID)
 	m.purgeVK(runID)
+	m.purgeAccounts(runID)
 	return nil
 }
 

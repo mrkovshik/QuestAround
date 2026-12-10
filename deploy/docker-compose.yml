@@ -40,6 +40,12 @@ services:
       # Игры, которых здесь нет, ищем у сербской установки (и наоборот).
       QUESTAROUND_PEER_URL: http://app-rs:8080
       QUESTAROUND_PEER_PUBLIC_URL: https://${DOMAIN_RS:?задайте DOMAIN_RS в .env}
+      # Письма с кодом входа; пока SMTP_HOST пуст — коды пишутся в лог.
+      QUESTAROUND_SMTP_HOST: ${SMTP_HOST:-}
+      QUESTAROUND_SMTP_PORT: ${SMTP_PORT:-465}
+      QUESTAROUND_SMTP_USER: ${SMTP_USER:-}
+      QUESTAROUND_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      QUESTAROUND_SMTP_FROM: ${SMTP_FROM_RU:-QuestAround <noreply@${DOMAIN_RU}>}
       # Часовой пояс — для времени в именах файлов архива фото.
       TZ: ${TZ:-Europe/Moscow}
     volumes:
@@ -62,6 +68,11 @@ services:
       # Старые ссылки .online на российские игры — перекидываем на .ru.
       QUESTAROUND_PEER_URL: http://app:8080
       QUESTAROUND_PEER_PUBLIC_URL: https://${DOMAIN_RU:?задайте DOMAIN_RU в .env}
+      QUESTAROUND_SMTP_HOST: ${SMTP_HOST:-}
+      QUESTAROUND_SMTP_PORT: ${SMTP_PORT:-465}
+      QUESTAROUND_SMTP_USER: ${SMTP_USER:-}
+      QUESTAROUND_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      QUESTAROUND_SMTP_FROM: ${SMTP_FROM_RS:-QuestAround <noreply@${DOMAIN_RS}>}
       TZ: Europe/Belgrade
     volumes:
       - media_rs:/data

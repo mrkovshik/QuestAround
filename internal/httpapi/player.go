@@ -91,69 +91,6 @@ type credentialsDTO struct {
 	InviteCode string `json:"invite_code,omitempty"`
 }
 
-func (s *Server) createTeam(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		TeamName    string `json:"team_name"`
-		CaptainName string `json:"captain_name"`
-		Contact     string `json:"contact"`
-	}
-	if err := readJSON(w, r, &req); err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	run, rn, err := s.runByCode(r.Context(), r.PathValue("code"))
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	secret := newSecret()
-	cmd := core.RegisterTeam{
-		TeamID: newID(), Name: req.TeamName, Contact: strings.TrimSpace(req.Contact),
-		Captain: &core.NewPlayer{ID: newID(), Name: req.CaptainName, TokenHash: hashSecret(secret)},
-	}
-	for range 5 { // повтор на редкой коллизии инвайт-кода
-		cmd.InviteCode = newInviteCode()
-		_, err = rn.Do(r.Context(), cmd)
-		if !errors.Is(err, core.ErrInviteTaken) {
-			break
-		}
-	}
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, credentialsDTO{
-		Token: makeToken(run.ID, cmd.Captain.ID, secret), PlayerID: cmd.Captain.ID,
-		TeamID: cmd.TeamID, InviteCode: cmd.InviteCode,
-	})
-}
-
-func (s *Server) joinTeam(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		InviteCode string `json:"invite_code"`
-		Name       string `json:"name"`
-	}
-	if err := readJSON(w, r, &req); err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	run, rn, err := s.runByCode(r.Context(), r.PathValue("code"))
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	secret := newSecret()
-	np := core.NewPlayer{ID: newID(), Name: req.Name, TokenHash: hashSecret(secret)}
-	out, err := rn.Do(r.Context(), core.JoinTeam{InviteCode: strings.ToUpper(strings.TrimSpace(req.InviteCode)), Player: np})
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, credentialsDTO{
-		Token: makeToken(run.ID, np.ID, secret), PlayerID: np.ID, TeamID: out.Events[0].TeamID,
-	})
-}
-
 // --- игрок ---
 
 func (s *Server) runTitle(ctx context.Context, runID string) string {

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"questaround/internal/mail"
 	"questaround/internal/runner"
 	"questaround/internal/store"
 )
@@ -35,13 +36,16 @@ type Config struct {
 	// старые ссылки, когда российские игры переехали с .online на .ru. Пусто — выключено.
 	PeerURL       string // внутренний адрес соседа, например http://app:8080
 	PeerPublicURL string // его публичный адрес, например https://quest-around.ru
+	// Mail — отправка писем с кодом входа; nil — письма пишутся в лог.
+	Mail mail.Sender
 }
 
 type Server struct {
-	cfg   Config
-	log   *slog.Logger
-	clock runner.Clock
-	games gamesCache
+	cfg      Config
+	log      *slog.Logger
+	clock    runner.Clock
+	games    gamesCache
+	loginIPs ipLimiter
 }
 
 func New(cfg Config) *Server {
@@ -66,8 +70,22 @@ func (s *Server) Handler() http.Handler {
 	// Публичные: инфо об игре, регистрация.
 	mux.HandleFunc("GET /api/v1/games", s.listGames)
 	mux.HandleFunc("GET /api/v1/games/{code}", s.gameInfo)
-	mux.HandleFunc("POST /api/v1/games/{code}/teams", s.createTeam)
-	mux.HandleFunc("POST /api/v1/games/{code}/join", s.joinTeam)
+	acc := s.accountAuth
+	mux.HandleFunc("POST /api/v1/auth/code", s.sendLoginCode)
+	mux.HandleFunc("POST /api/v1/auth/verify", s.verifyLoginCode)
+	mux.Handle("POST /api/v1/auth/logout", acc(s.logout))
+	mux.Handle("GET /api/v1/me", acc(s.me))
+	mux.Handle("PATCH /api/v1/me", acc(s.updateMe))
+	mux.Handle("POST /api/v1/crews", acc(s.createCrew))
+	mux.Handle("PATCH /api/v1/crews/{crew}", acc(s.renameCrew))
+	mux.Handle("POST /api/v1/crews/{crew}/invite", acc(s.rotateCrewInvite))
+	mux.Handle("POST /api/v1/crews/{crew}/captain", acc(s.setCrewCaptain))
+	mux.Handle("DELETE /api/v1/crews/{crew}/members/{account}", acc(s.removeCrewMember))
+	mux.HandleFunc("GET /api/v1/crew-invites/{invite}", s.crewInviteInfo)
+	mux.Handle("POST /api/v1/crew-invites/{invite}/join", acc(s.joinCrew))
+	mux.Handle("GET /api/v1/games/{code}/me", acc(s.gameMe))
+	mux.Handle("POST /api/v1/games/{code}/teams", acc(s.createTeam))
+	mux.Handle("POST /api/v1/games/{code}/join", acc(s.joinTeam))
 
 	// Игрок (Bearer-токен игрока).
 	p := func(h playerHandler) http.Handler { return s.playerAuth(h) }

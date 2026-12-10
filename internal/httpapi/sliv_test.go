@@ -29,11 +29,11 @@ func TestSlivAPI(t *testing.T) {
 	var run runDTO
 	ts.must(201, "POST", "/admin/v1/runs", adminToken, map[string]string{"scenario_version_id": sv.ID}).json(t, &run)
 	var a credentialsDTO
-	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", "", map[string]string{"team_name": "Альфа", "captain_name": "Аня"}).json(t, &a)
+	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", ts.account("Аня"), map[string]string{"team_name": "Альфа"}).json(t, &a)
 	var j struct {
 		Token string `json:"token"`
 	}
-	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/join", "", map[string]string{"invite_code": a.InviteCode, "name": "Петя"}).json(t, &j)
+	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/join", ts.account("Петя"), map[string]string{"invite_code": a.InviteCode}).json(t, &j)
 	ts.must(200, "POST", "/admin/v1/runs/"+run.ID+"/start", adminToken, nil)
 
 	var st playerStateDTO
@@ -75,7 +75,7 @@ func TestDashboardGridFields(t *testing.T) {
 	var run runDTO
 	ts.must(201, "POST", "/admin/v1/runs", adminToken, map[string]string{"scenario_version_id": sv.ID}).json(t, &run)
 	var a credentialsDTO
-	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", "", map[string]string{"team_name": "Альфа", "captain_name": "Аня"}).json(t, &a)
+	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", ts.account("Аня"), map[string]string{"team_name": "Альфа"}).json(t, &a)
 	ts.must(200, "POST", "/admin/v1/runs/"+run.ID+"/start", adminToken, nil)
 	ts.must(204, "POST", "/api/v1/levels/l1/skip", a.Token, nil)
 	for i, v := range []string{"0", "9"} {

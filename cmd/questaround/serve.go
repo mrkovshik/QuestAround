@@ -15,6 +15,7 @@ import (
 	_ "time/tzdata" // часовые пояса без tzdata в образе (TZ=Europe/Moscow)
 
 	"questaround/internal/httpapi"
+	"questaround/internal/mail"
 	"questaround/internal/runner"
 	"questaround/internal/store"
 	"questaround/internal/vkbot"
@@ -47,6 +48,11 @@ func cmdServe(args []string) error {
 	debug := fs.Bool("debug", os.Getenv("QUESTAROUND_DEBUG") != "", "подробные логи")
 	vkToken := fs.String("vk-token", env("QUESTAROUND_VK_TOKEN", ""), "токен сообщества VK; пусто — VK-бот выключен")
 	vkGroup := fs.Int64("vk-group", int64(envInt("QUESTAROUND_VK_GROUP_ID", 0)), "ID сообщества VK")
+	smtpHost := fs.String("smtp-host", env("QUESTAROUND_SMTP_HOST", ""), "SMTP-сервер для писем с кодом входа; пусто — письма в лог")
+	smtpPort := fs.Int("smtp-port", envInt("QUESTAROUND_SMTP_PORT", 465), "порт SMTP (465 — TLS, 587 — STARTTLS)")
+	smtpUser := fs.String("smtp-user", env("QUESTAROUND_SMTP_USER", ""), "логин SMTP")
+	smtpPass := fs.String("smtp-password", env("QUESTAROUND_SMTP_PASSWORD", ""), "пароль SMTP")
+	smtpFrom := fs.String("smtp-from", env("QUESTAROUND_SMTP_FROM", ""), `отправитель, например "QuestAround <noreply@quest-around.ru>"`)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -87,6 +93,15 @@ func cmdServe(args []string) error {
 		vkURL = "https://vk.com/write-" + strconv.FormatInt(*vkGroup, 10)
 	}
 	media := &httpapi.DiskMedia{Dir: *mediaDir}
+	var mailer mail.Sender
+	if *smtpHost != "" {
+		if *smtpFrom == "" {
+			return errors.New("задайте QUESTAROUND_SMTP_FROM вместе с QUESTAROUND_SMTP_HOST")
+		}
+		mailer = mail.SMTP{Host: *smtpHost, Port: *smtpPort, User: *smtpUser, Password: *smtpPass, From: *smtpFrom}
+	} else {
+		log.Warn("SMTP не настроен — коды входа пишутся в лог (QUESTAROUND_SMTP_HOST)")
+	}
 	api := httpapi.New(httpapi.Config{
 		Store:      st,
 		Runners:    runners,
@@ -99,6 +114,7 @@ func cmdServe(args []string) error {
 		PeerURL:        *peerURL,
 		PeerPublicURL:  *peerPublic,
 		VKURL:          vkURL,
+		Mail:           mailer,
 	})
 	go api.RunJanitor(runnersCtx)
 

@@ -16,7 +16,7 @@ func TestDeleteRestorePurge(t *testing.T) {
 	ts.must(201, "POST", "/admin/v1/runs", adminToken, map[string]string{"scenario_version_id": sv.ID, "title": "Тестовый прогон"}).json(t, &run)
 	admin := "/admin/v1/runs/" + run.ID
 	var a credentialsDTO
-	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", "", map[string]string{"team_name": "Альфа", "captain_name": "Аня"}).json(t, &a)
+	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", ts.account("Аня"), map[string]string{"team_name": "Альфа"}).json(t, &a)
 	ts.must(200, "POST", admin+"/start", adminToken, nil)
 	ts.must(201, "POST", "/api/v1/uploads", a.Token, photoForm(t, nil, pngBytes(t)))
 	if _, err := os.Stat(filepath.Join(ts.mediaDir, run.ID)); err != nil {

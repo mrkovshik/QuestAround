@@ -41,7 +41,7 @@ func TestHostNotesHiddenFromPlayers(t *testing.T) {
 	ts.must(201, "POST", "/admin/v1/runs", adminToken, map[string]string{"scenario_version_id": sv.ID}).json(t, &run)
 	info := ts.must(200, "GET", "/api/v1/games/"+run.PublicCode, "", nil)
 	var a credentialsDTO
-	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", "", map[string]string{"team_name": "Альфа", "captain_name": "Аня"}).json(t, &a)
+	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", ts.account("Аня"), map[string]string{"team_name": "Альфа"}).json(t, &a)
 	ts.must(200, "POST", "/admin/v1/runs/"+run.ID+"/start", adminToken, nil)
 	st := ts.must(200, "GET", "/api/v1/state", a.Token, nil)
 	for name, body := range map[string]string{"инфо об игре": string(info.body), "состояние": string(st.body)} {

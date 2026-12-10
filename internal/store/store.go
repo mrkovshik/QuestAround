@@ -65,6 +65,7 @@ type NewRun struct {
 // Store — всё хранилище.
 type Store interface {
 	EventStore
+	AccountStore
 
 	// SaveScenarioVersion сохраняет новую версию сценария (Version = последняя + 1).
 	SaveScenarioVersion(ctx context.Context, orgID, slug, source string) (ScenarioVersion, error)

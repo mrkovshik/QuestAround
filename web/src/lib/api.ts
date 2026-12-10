@@ -206,6 +206,43 @@ export interface GameInfo {
   registration: { open: boolean; max_teams: number; teams: number }
 }
 
+export interface Account {
+  id: string
+  email: string
+  name: string
+}
+
+export interface Crew {
+  id: string
+  name: string
+  /** я — капитан */
+  captain: boolean
+  invite?: string
+  members: { id: string; name: string; captain?: boolean }[]
+}
+
+export interface MyGame {
+  code: string
+  title: string
+  status: 'pending' | 'running' | 'finished'
+  starts_at?: string
+  city?: string
+  team: string
+  token: string
+}
+
+export interface Me {
+  account: Account
+  crews: Crew[]
+  games: MyGame[]
+}
+
+export interface GameMe {
+  joined: Credentials | null
+  my_teams: { id: string; name: string; crew_id: string; players: number; joinable: boolean }[]
+  free_crews: Crew[]
+}
+
 /** Игра в общем списке на главной. */
 export interface PublicGame {
   code: string
@@ -318,10 +355,30 @@ async function request<T>(
 export const api = {
   games: () => request<PublicGame[]>('GET', '/api/v1/games'),
   gameInfo: (code: string) => request<GameInfo>('GET', `/api/v1/games/${encodeURIComponent(code)}`),
-  createTeam: (code: string, team_name: string, captain_name: string, contact: string) =>
-    request<Credentials>('POST', `/api/v1/games/${encodeURIComponent(code)}/teams`, { body: { team_name, captain_name, contact } }),
-  join: (code: string, invite_code: string, name: string) =>
-    request<Credentials>('POST', `/api/v1/games/${encodeURIComponent(code)}/join`, { body: { invite_code, name } }),
+
+  // Учётка: token — токен сессии «a.…».
+  authCode: (email: string, consent: boolean) =>
+    request<{ resend_after: number }>('POST', '/api/v1/auth/code', { body: { email, consent } }),
+  authVerify: (email: string, code: string) =>
+    request<{ token: string; account: Account }>('POST', '/api/v1/auth/verify', { body: { email, code } }),
+  logout: (token: string) => request<void>('POST', '/api/v1/auth/logout', { token }),
+  me: (token: string) => request<Me>('GET', '/api/v1/me', { token }),
+  updateMe: (token: string, name: string) => request<Account>('PATCH', '/api/v1/me', { token, body: { name } }),
+  createCrew: (token: string, name: string) => request<Crew>('POST', '/api/v1/crews', { token, body: { name } }),
+  renameCrew: (token: string, id: string, name: string) =>
+    request<Crew>('PATCH', `/api/v1/crews/${encodeURIComponent(id)}`, { token, body: { name } }),
+  rotateCrewInvite: (token: string, id: string) => request<Crew>('POST', `/api/v1/crews/${encodeURIComponent(id)}/invite`, { token }),
+  setCrewCaptain: (token: string, id: string, account_id: string) =>
+    request<Crew>('POST', `/api/v1/crews/${encodeURIComponent(id)}/captain`, { token, body: { account_id } }),
+  removeCrewMember: (token: string, id: string, account: string) =>
+    request<void>('DELETE', `/api/v1/crews/${encodeURIComponent(id)}/members/${encodeURIComponent(account)}`, { token }),
+  crewInvite: (invite: string) => request<{ name: string; members: string[] }>('GET', `/api/v1/crew-invites/${encodeURIComponent(invite)}`),
+  joinCrew: (token: string, invite: string) => request<Crew>('POST', `/api/v1/crew-invites/${encodeURIComponent(invite)}/join`, { token }),
+  gameMe: (token: string, code: string) => request<GameMe>('GET', `/api/v1/games/${encodeURIComponent(code)}/me`, { token }),
+  createTeam: (token: string, code: string, body: { crew_id?: string; team_name?: string; contact?: string }) =>
+    request<Credentials>('POST', `/api/v1/games/${encodeURIComponent(code)}/teams`, { token, body }),
+  join: (token: string, code: string, body: { team_id?: string; invite_code?: string }) =>
+    request<Credentials>('POST', `/api/v1/games/${encodeURIComponent(code)}/join`, { token, body }),
 
   state: (token: string) => request<PlayerState>('GET', '/api/v1/state', { token, timeoutMs: 15_000 }),
   answer: (token: string, body: AnswerBody) => request<AnswerResult>('POST', '/api/v1/answers', { token, body }),

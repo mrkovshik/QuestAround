@@ -236,15 +236,15 @@ func TestFullGameOverHTTP(t *testing.T) {
 	game := "/api/v1/games/" + run.PublicCode
 
 	var capCred, plCred credentialsDTO
-	ts.must(201, "POST", game+"/teams", "", map[string]string{"team_name": "Ёжики", "captain_name": "Коля", "contact": "@kolya"}).json(t, &capCred)
-	ts.must(201, "POST", game+"/join", "", map[string]string{"invite_code": strings.ToLower(capCred.InviteCode), "name": "Маша"}).json(t, &plCred)
+	ts.must(201, "POST", game+"/teams", ts.account("Коля"), map[string]string{"team_name": "Ёжики"}).json(t, &capCred)
+	ts.must(201, "POST", game+"/join", ts.account("Маша"), map[string]string{"invite_code": strings.ToLower(capCred.InviteCode)}).json(t, &plCred)
 	if plCred.TeamID != capCred.TeamID {
 		t.Fatal("игрок попал не в ту команду")
 	}
-	if c := ts.must(404, "POST", game+"/join", "", map[string]string{"invite_code": "NOPE", "name": "x"}).errCode(t); c != "unknown_invite" {
+	if c := ts.must(404, "POST", game+"/join", ts.account("x"), map[string]string{"invite_code": "NOPE"}).errCode(t); c != "unknown_invite" {
 		t.Fatalf("код ошибки %s", c)
 	}
-	ts.must(400, "POST", game+"/join", "", map[string]any{"invite_code": "x", "extra": 1})
+	ts.must(400, "POST", game+"/join", ts.account("Игрок"), map[string]any{"invite_code": "x", "extra": 1})
 	ts.must(404, "GET", "/api/v1/games/ZZZZZZ", "", nil)
 
 	cpt, pl := capCred.Token, plCred.Token
@@ -416,15 +416,15 @@ func TestRegistrationLimits(t *testing.T) {
 
 	ts.must(200, "PUT", "/admin/v1/runs/"+run.ID+"/registration", adminToken, map[string]any{"open": true, "max_teams": 1})
 	var cred credentialsDTO
-	ts.must(201, "POST", game+"/teams", "", map[string]string{"team_name": "A", "captain_name": "a"}).json(t, &cred)
-	if c := ts.must(409, "POST", game+"/teams", "", map[string]string{"team_name": "B", "captain_name": "b"}).errCode(t); c != "registration_full" {
+	ts.must(201, "POST", game+"/teams", ts.account("a"), map[string]string{"team_name": "A"}).json(t, &cred)
+	if c := ts.must(409, "POST", game+"/teams", ts.account("b"), map[string]string{"team_name": "B"}).errCode(t); c != "registration_full" {
 		t.Fatalf("код %s", c)
 	}
 	members := make([]credentialsDTO, 3)
 	for i := range members {
-		ts.must(201, "POST", game+"/join", "", map[string]string{"invite_code": cred.InviteCode, "name": "p" + itoa64(int64(i))}).json(t, &members[i])
+		ts.must(201, "POST", game+"/join", ts.account("p"), map[string]string{"invite_code": cred.InviteCode}).json(t, &members[i])
 	}
-	if c := ts.must(409, "POST", game+"/join", "", map[string]string{"invite_code": cred.InviteCode, "name": "лишний"}).errCode(t); c != "team_full" {
+	if c := ts.must(409, "POST", game+"/join", ts.account("лишний"), map[string]string{"invite_code": cred.InviteCode}).errCode(t); c != "team_full" {
 		t.Fatalf("код %s", c)
 	}
 
@@ -463,7 +463,7 @@ func TestChangeScenarioBeforeStart(t *testing.T) {
 
 	// Команда успела зарегистрироваться по анонсу.
 	var cred credentialsDTO
-	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", "", map[string]string{"team_name": "Ранние", "captain_name": "К"}).json(t, &cred)
+	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", ts.account("К"), map[string]string{"team_name": "Ранние"}).json(t, &cred)
 
 	// Ведущий поправил сценарий и заменил его в игре.
 	fixed := strings.Replace(e2eYAML, "Найдите год", "Найдите год основания", 1)
@@ -524,7 +524,7 @@ levels:
 	var run runDTO
 	ts.must(201, "POST", "/admin/v1/runs", adminToken, map[string]string{"scenario_version_id": v1.ID}).json(t, &run)
 	var cred credentialsDTO
-	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", "", map[string]string{"team_name": "T", "captain_name": "K"}).json(t, &cred)
+	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", ts.account("K"), map[string]string{"team_name": "T"}).json(t, &cred)
 	ts.must(200, "POST", "/admin/v1/runs/"+run.ID+"/start", adminToken, nil)
 
 	here := map[string]any{"kind": "geo", "lat": 44.6200, "lng": 39.1100, "accuracy": 15}
@@ -554,8 +554,8 @@ func TestScoreAndResults(t *testing.T) {
 	game := "/api/v1/games/" + run.PublicCode
 
 	var a, b credentialsDTO
-	ts.must(201, "POST", game+"/teams", "", map[string]string{"team_name": "Альфа", "captain_name": "А"}).json(t, &a)
-	ts.must(201, "POST", game+"/teams", "", map[string]string{"team_name": "Бета", "captain_name": "Б"}).json(t, &b)
+	ts.must(201, "POST", game+"/teams", ts.account("А"), map[string]string{"team_name": "Альфа"}).json(t, &a)
+	ts.must(201, "POST", game+"/teams", ts.account("Б"), map[string]string{"team_name": "Бета"}).json(t, &b)
 	ts.must(200, "POST", admin+"/start", adminToken, nil)
 
 	ts.must(204, "POST", "/api/v1/levels/l1/hints/0", a.Token, nil) // +5 мин
@@ -594,4 +594,23 @@ func TestScoreAndResults(t *testing.T) {
 	if !lb.Final || lb.Rule == "" || len(lb.Standings) != 2 {
 		t.Fatalf("таблица: %+v", lb)
 	}
+}
+
+// account — новая учётка с именем и токеном сессии (минуя письмо с кодом).
+func (ts *testServer) account(name string) string {
+	ts.t.Helper()
+	ctx := context.Background()
+	st := ts.api.cfg.Store
+	a, err := st.EnsureAccount(ctx, newID()+"@example.com")
+	if err != nil {
+		ts.t.Fatal(err)
+	}
+	if err := st.SetAccountName(ctx, a.ID, name); err != nil {
+		ts.t.Fatal(err)
+	}
+	secret := newSecret()
+	if err := st.CreateSession(ctx, a.ID, hashSecret(secret)); err != nil {
+		ts.t.Fatal(err)
+	}
+	return accountPrefix + secret
 }

@@ -30,7 +30,7 @@ func TestLevelRateLimitAPI(t *testing.T) {
 	var run runDTO
 	ts.must(201, "POST", "/admin/v1/runs", adminToken, map[string]string{"scenario_version_id": sv.ID}).json(t, &run)
 	var a credentialsDTO
-	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", "", map[string]string{"team_name": "Альфа", "captain_name": "Аня"}).json(t, &a)
+	ts.must(201, "POST", "/api/v1/games/"+run.PublicCode+"/teams", ts.account("Аня"), map[string]string{"team_name": "Альфа"}).json(t, &a)
 	ts.must(200, "POST", "/admin/v1/runs/"+run.ID+"/start", adminToken, nil)
 
 	var st playerStateDTO
